@@ -1,0 +1,106 @@
+
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_IMAGE = 'tamildockhub/my-website'
+        IMAGE_TAG = "latest"
+        DOCKER_CREDENTIALS = 'dockerhub-credentials'
+    }
+
+    stages {
+
+        // STEP 1: Get source code from GitHub
+        stage('Git Checkout') {
+            steps {
+                echo 'https://github.com/tamil1089selvan-tech/my-website.git'
+                checkout scm
+            }
+        }
+
+        // STEP 2: Build website
+        stage('Build') {
+            steps {
+                echo 'Building Website'
+                sh 'ls -la'
+            }
+        }
+
+        // STEP 3: Test website
+        stage('Test') {
+            steps {
+                echo 'Testing Website'
+                sh 'test -f index.html'
+            }
+        }
+
+        // STEP 4: Build Docker image
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build \
+                    -f Dockerfile.txt \
+                    -t "${DOCKER_IMAGE}:${IMAGE_TAG}" .
+                '''
+            }
+        }
+
+        // STEP 5: Push image to Docker Hub
+        stage('Docker Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKER_CREDENTIALS}",
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                        -u "$DOCKERHUB_USER" --password-stdin
+
+                        docker push "${DOCKER_IMAGE}:${IMAGE_TAG}"
+
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+        // STEP 6: Deploy to Kubernetes
+        stage('Kubernetes Deploy') {
+            steps {
+                sh '''
+                    kubectl apply -f deployment.yaml
+                    kubectl apply -f service.yaml
+
+                    kubectl set image deployment/my-website \
+                    website="${DOCKER_IMAGE}:${IMAGE_TAG}"
+
+                    kubectl rollout status deployment/my-website
+                '''
+            }
+        }
+
+        // STEP 7: Verify deployment
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    kubectl get pods
+                    kubectl get deployments
+                    kubectl get services
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Website deployed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check Jenkins console output.'
+        }
+    }
+}
