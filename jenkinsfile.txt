@@ -3,7 +3,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'tamildockhub/image'
+        DOCKER_IMAGE = 'tamildockhub/my-website'
         IMAGE_TAG = "latest"
         DOCKER_CREDENTIALS = 'dockerhub-credentials'
     }
